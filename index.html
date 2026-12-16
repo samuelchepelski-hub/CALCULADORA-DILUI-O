@@ -1,0 +1,661 @@
+```html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>CalcMed — Reconstituição e Diluição</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        med: {
+                            navy: '#003B73',
+                            royal: '#0054A6',
+                            blue: '#0072CE',
+                            sky: '#EBF4FC',
+                            border: '#D6E4F0',
+                            amber: '#F59E0B',
+                            amberLight: '#FEF3C7',
+                            surface: '#F8FAFC'
+                        }
+                    },
+                    boxShadow: {
+                        'card': '0 4px 20px -2px rgba(0, 84, 166, 0.08)',
+                        'input': '0 2px 6px rgba(0, 84, 166, 0.04)',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Ajustes finos para inputs numéricos e barra de rolagem discreta nos presets */
+        input[type="text"]::-webkit-inner-spin-button,
+        input[type="text"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* Transição suave para o êmbolo e líquido da seringa SVG */
+        #syringe-liquid, #syringe-plunger-group {
+            transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+    </style>
+</head>
+<body class="bg-med-surface text-slate-800 font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Cabeçalho Institucional -->
+    <header class="bg-gradient-to-r from-med-royal to-med-blue text-white shadow-md sticky top-0 z-20">
+        <div class="max-w-xl mx-auto px-4 py-3.5 flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+                <!-- Ícone Cruz Clínica + Seringa Minimalista -->
+                <div class="w-9 h-9 rounded-xl bg-white/15 backdrop-blur-sm flex items-center justify-center border border-white/25">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold tracking-tight leading-tight">Cálculo de Diluição</h1>
+                    <p class="text-[11px] sm:text-xs text-blue-100 font-medium">Reconstituição e Aspiração Rápida</p>
+                </div>
+            </div>
+            <button 
+                type="button" 
+                onclick="clearAll()" 
+                class="text-xs font-semibold bg-white/15 hover:bg-white/25 active:scale-95 transition px-3 py-2 rounded-xl border border-white/20 flex items-center gap-1.5"
+                title="Limpar todos os campos">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                </svg>
+                Limpar
+            </button>
+        </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="flex-1 w-full max-w-xl mx-auto px-4 py-4 sm:py-6 space-y-4">
+
+        <!-- Seção de Atalhos Rápidos (Presets de PS) -->
+        <section aria-label="Atalhos de medicamentos">
+            <div class="flex items-center justify-between mb-2 px-0.5">
+                <span class="text-xs font-bold uppercase tracking-wider text-med-royal">Atalhos Rápidos (PS)</span>
+                <span class="text-[11px] text-slate-400">Toque para preencher</span>
+            </div>
+            <div id="presets-container" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+                <!-- Botões injetados via JS -->
+            </div>
+        </section>
+
+        <!-- Card de Entradas Numéricas -->
+        <section class="bg-white rounded-2xl shadow-card border border-med-border/80 p-4 sm:p-5 space-y-4">
+            
+            <!-- Campo 1: Apresentação Total do Frasco -->
+            <div>
+                <label for="input-total-mg" class="flex items-center justify-between text-sm font-semibold text-slate-700 mb-1.5">
+                    <span>1. Apresentação Total do Frasco</span>
+                    <span class="text-xs font-medium text-med-blue bg-med-sky px-2 py-0.5 rounded-md">Soluto</span>
+                </label>
+                <div class="relative flex items-center">
+                    <input 
+                        type="text" 
+                        id="input-total-mg" 
+                        inputmode="decimal" 
+                        placeholder="Ex: 100" 
+                        value="100"
+                        autocomplete="off"
+                        class="w-full text-xl sm:text-2xl font-bold text-slate-900 bg-slate-50/70 focus:bg-white border-2 border-slate-200 focus:border-med-blue rounded-xl pl-4 pr-14 py-3 outline-none transition shadow-input"
+                    >
+                    <span class="absolute right-4 text-sm font-bold text-slate-400 select-none">mg</span>
+                </div>
+            </div>
+
+            <!-- Campo 2: Volume da Reconstituição (Cabe no frasco) -->
+            <div>
+                <label for="input-vial-ml" class="flex items-center justify-between text-sm font-semibold text-slate-700 mb-1.5">
+                    <span>2. Volume da Reconstituição (Frasco)</span>
+                    <span class="text-xs font-medium text-med-blue bg-med-sky px-2 py-0.5 rounded-md">Diluente</span>
+                </label>
+                <div class="relative flex items-center">
+                    <input 
+                        type="text" 
+                        id="input-vial-ml" 
+                        inputmode="decimal" 
+                        placeholder="Ex: 5" 
+                        value="5"
+                        autocomplete="off"
+                        class="w-full text-xl sm:text-2xl font-bold text-slate-900 bg-slate-50/70 focus:bg-white border-2 border-slate-200 focus:border-med-blue rounded-xl pl-4 pr-14 py-3 outline-none transition shadow-input"
+                    >
+                    <span class="absolute right-4 text-sm font-bold text-slate-400 select-none">ml</span>
+                </div>
+            </div>
+
+            <!-- Campo 3: Dose Prescrita -->
+            <div>
+                <label for="input-prescribed-mg" class="flex items-center justify-between text-sm font-semibold text-slate-700 mb-1.5">
+                    <span>3. Dose Prescrita</span>
+                    <span class="text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200/70 px-2 py-0.5 rounded-md">Prescrição</span>
+                </label>
+                <div class="relative flex items-center">
+                    <input 
+                        type="text" 
+                        id="input-prescribed-mg" 
+                        inputmode="decimal" 
+                        placeholder="Ex: 35" 
+                        value="35"
+                        autocomplete="off"
+                        class="w-full text-xl sm:text-2xl font-bold text-med-royal bg-blue-50/30 focus:bg-white border-2 border-med-blue/40 focus:border-med-blue rounded-xl pl-4 pr-14 py-3 outline-none transition shadow-input"
+                    >
+                    <span class="absolute right-4 text-sm font-bold text-med-blue select-none">mg</span>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Alerta de Segurança: Dose Maior que 1 Frasco -->
+        <div id="overdose-alert" class="hidden bg-red-50 border-l-4 border-red-500 rounded-r-2xl rounded-l-lg p-4 shadow-sm transition-all">
+            <div class="flex items-start gap-3">
+                <div class="w-8 h-8 rounded-full bg-red-100 text-red-600 flex items-center justify-center shrink-0 mt-0.5">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+                    </svg>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-red-800">Atenção: Dose superior a 1 frasco!</h3>
+                    <p id="overdose-text" class="text-xs sm:text-sm text-red-700 mt-0.5 leading-relaxed">
+                        A dose prescrita excede a apresentação total de um único frasco.
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card de Resultado Principal + Seringa Visual -->
+        <section id="result-card" class="bg-white rounded-2xl shadow-card border-2 border-med-blue/25 overflow-hidden transition-all">
+            <!-- Faixa Superior do Resultado -->
+            <div class="bg-gradient-to-br from-med-sky via-blue-50 to-white p-5 border-b border-med-border/70">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-med-royal">Volume a Aspirar</span>
+                        <div class="flex items-baseline gap-2 mt-1">
+                            <span id="result-ml" class="text-4xl sm:text-5xl font-extrabold text-med-royal tracking-tight">1,75</span>
+                            <span class="text-xl sm:text-2xl font-bold text-med-blue">ml</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Badge de Concentração e Seringa Recomendada -->
+                    <div class="text-right space-y-1.5">
+                        <div class="inline-flex items-center gap-1.5 bg-white border border-med-border px-2.5 py-1 rounded-lg shadow-xs">
+                            <span class="w-2 h-2 rounded-full bg-med-blue"></span>
+                            <span id="result-concentration" class="text-xs font-bold text-slate-700">20 mg/ml</span>
+                        </div>
+                        <div>
+                            <span id="syringe-recommendation" class="inline-block text-[11px] font-semibold text-med-royal bg-blue-100/80 px-2.5 py-1 rounded-lg">
+                                Usar seringa de 3 ml
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Resumo da Conta (Regra de Três) -->
+                <p id="formula-summary" class="text-xs text-slate-500 mt-3 pt-2.5 border-t border-blue-200/50 font-medium">
+                    Frasco de 100 mg em 5 ml → cada 1 ml contém 20 mg.
+                </p>
+            </div>
+
+            <!-- Representação Visual da Seringa Graduada (SVG Dinâmico) -->
+            <div class="p-4 sm:p-5 bg-white">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+                        <svg class="w-4 h-4 text-med-blue" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.036 12.322a1.012 1.012 0 010-.639C3.423 7.51 7.36 4.5 12 4.5c4.638 0 8.573 3.007 9.963 7.178.07.207.07.431 0 .639C20.577 16.49 16.64 19.5 12 19.5c-4.638 0-8.573-3.007-9.963-7.178z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        Visualização na Seringa
+                    </span>
+                    <span id="syringe-scale-label" class="text-[11px] font-semibold text-slate-400">Escala: 0 a 3 ml</span>
+                </div>
+
+                <!-- Container SVG Responsivo -->
+                <div class="w-full overflow-hidden rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                    <svg id="syringe-svg" viewBox="0 0 420 105" class="w-full h-auto select-none" role="img" aria-label="Desenho graduado da seringa mostrando o volume a aspirar">
+                        <!-- Bico da Seringa (Esquerda) -->
+                        <rect x="14" y="45" width="18" height="14" rx="2" fill="#CBD5E1" stroke="#64748B" stroke-width="1.5"/>
+                        <rect x="32" y="40" width="10" height="24" rx="2" fill="#E2E8F0" stroke="#64748B" stroke-width="1.5"/>
+                        
+                        <!-- Corpo da Seringa (Cilindro: x=42 até x=312 -> largura útil = 270px) -->
+                        <rect x="42" y="24" width="270" height="56" rx="4" fill="#FFFFFF" stroke="#475569" stroke-width="2"/>
+                        
+                        <!-- Líquido Aspirado (Preenchimento Azul Dinâmico) -->
+                        <rect id="syringe-liquid" x="43" y="25" width="157.5" height="54" fill="#0072CE" fill-opacity="0.22"/>
+                        <!-- Linha de menisco (borda do líquido) -->
+                        <line id="syringe-meniscus" x1="200.5" y1="25" x2="200.5" y2="79" stroke="#0054A6" stroke-width="2.5"/>
+
+                        <!-- Grupo do Êmbolo (Borracha + Haste + Apoio do dedo) -->
+                        <g id="syringe-plunger-group" transform="translate(157.5, 0)">
+                            <!-- Borracha preta/azul escura de vedação -->
+                            <rect x="43" y="26" width="12" height="52" rx="2" fill="#1E293B"/>
+                            <line x1="47" y1="26" x2="47" y2="78" stroke="#475569" stroke-width="1"/>
+                            <line x1="51" y1="26" x2="51" y2="78" stroke="#475569" stroke-width="1"/>
+                            <!-- Haste do êmbolo -->
+                            <rect x="55" y="43" width="275" height="18" fill="#E2E8F0" stroke="#94A3B8" stroke-width="1.5"/>
+                            <line x1="55" y1="52" x2="330" y2="52" stroke="#CBD5E1" stroke-width="2"/>
+                            <!-- Apoio traseiro do êmbolo -->
+                            <rect x="330" y="28" width="9" height="48" rx="3" fill="#CBD5E1" stroke="#64748B" stroke-width="1.5"/>
+                        </g>
+
+                        <!-- Flange (Abas de apoio do cilindro) -->
+                        <rect x="312" y="14" width="8" height="76" rx="3" fill="#E2E8F0" stroke="#475569" stroke-width="2"/>
+
+                        <!-- Marcações de Graduação (Geradas dinamicamente via JS) -->
+                        <g id="syringe-ticks"></g>
+                    </svg>
+                </div>
+            </div>
+        </section>
+
+        <!-- Recurso Auxiliar: Rediluição na Seringa (Doses Pequenas / Pediatria) -->
+        <section class="bg-white rounded-2xl shadow-card border border-med-border/80 overflow-hidden">
+            <button 
+                type="button" 
+                id="toggle-redilution-btn"
+                onclick="toggleRedilution()"
+                class="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-slate-50 transition">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-med-sky text-med-royal flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 12c0-1.232-.046-2.453-.138-3.662a4.006 4.006 0 00-3.7-3.7 48.678 48.678 0 00-7.324 0 4.006 4.006 0 00-3.7 3.7c-.017.22-.032.441-.046.662M19.5 12l3-3m-3 3l-3-3m-12 3c0 1.232.046 2.453.138 3.662a4.006 4.006 0 003.7 3.7 48.656 48.656 0 007.324 0 4.006 4.006 0 003.7-3.7c.017-.22.032-.441.046-.662M4.5 12l3 3m-3-3l-3 3" />
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-sm font-bold text-slate-800">Rediluição na Seringa</span>
+                            <span id="redilution-badge" class="hidden text-[10px] font-bold uppercase bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Recomendado</span>
+                        </div>
+                        <p class="text-xs text-slate-500">Completar volume com SF 0,9% ou AD para administração</p>
+                    </div>
+                </div>
+                <svg id="redilution-chevron" class="w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
+                </svg>
+            </button>
+
+            <!-- Conteúdo Expansível da Rediluição -->
+            <div id="redilution-panel" class="hidden px-4 pb-4 pt-1 border-t border-slate-100 bg-slate-50/50 space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2">
+                    <label for="input-final-syringe-ml" class="text-xs font-semibold text-slate-700">
+                        Volume final desejado na seringa (ml):
+                    </label>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="setTargetSyringe(2)" class="px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-200 hover:border-med-blue rounded-lg text-slate-700">2 ml</button>
+                        <button type="button" onclick="setTargetSyringe(5)" class="px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-200 hover:border-med-blue rounded-lg text-slate-700">5 ml</button>
+                        <button type="button" onclick="setTargetSyringe(10)" class="px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-200 hover:border-med-blue rounded-lg text-slate-700">10 ml</button>
+                        <input 
+                            type="text" 
+                            id="input-final-syringe-ml" 
+                            inputmode="decimal" 
+                            value="5"
+                            class="w-16 text-center text-sm font-bold text-med-royal bg-white border border-med-blue/40 rounded-lg py-1.5 outline-none focus:border-med-blue"
+                        >
+                    </div>
+                </div>
+
+                <!-- Resultado da Rediluição -->
+                <div id="redilution-output" class="bg-white rounded-xl border border-med-border p-3 text-xs sm:text-sm text-slate-700 space-y-1.5">
+                    <!-- Preenchido via JS -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Rodapé Discreto de Segurança Clínica -->
+    <footer class="max-w-xl mx-auto w-full px-4 py-5 text-center">
+        <p class="text-[11px] text-slate-400 leading-relaxed">
+            Ferramenta de apoio ao cálculo. Sempre confira a prescrição, a via de administração e a estabilidade do fármaco antes do preparo.
+        </p>
+    </footer>
+
+    <script>
+        /**
+         * Presets clínicos comuns de Pronto-Socorro
+         */
+        const PRESETS = [
+            { id: 'ceto100', name: 'Cetoprofeno', doseLabel: '100 mg', totalMg: 100, vialMl: 5, defaultPrescribed: 35 },
+            { id: 'hidro100', name: 'Hidrocortisona', doseLabel: '100 mg', totalMg: 100, vialMl: 2, defaultPrescribed: '' },
+            { id: 'hidro500', name: 'Hidrocortisona', doseLabel: '500 mg', totalMg: 500, vialMl: 4, defaultPrescribed: '' },
+            { id: 'ceftri1g', name: 'Ceftriaxona', doseLabel: '1 g (1000 mg)', totalMg: 1000, vialMl: 10, defaultPrescribed: '' },
+            { id: 'omep40', name: 'Omeprazol', doseLabel: '40 mg', totalMg: 40, vialMl: 10, defaultPrescribed: '' },
+            { id: 'dipi1g', name: 'Dipirona', doseLabel: '1 g (1000 mg)', totalMg: 1000, vialMl: 2, defaultPrescribed: '' }
+        ];
+
+        // Referências de elementos do DOM
+        const inputTotalMg = document.getElementById('input-total-mg');
+        const inputVialMl = document.getElementById('input-vial-ml');
+        const inputPrescribedMg = document.getElementById('input-prescribed-mg');
+        const inputFinalSyringeMl = document.getElementById('input-final-syringe-ml');
+
+        const resultMlEl = document.getElementById('result-ml');
+        const resultConcentrationEl = document.getElementById('result-concentration');
+        const syringeRecEl = document.getElementById('syringe-recommendation');
+        const formulaSummaryEl = document.getElementById('formula-summary');
+        const overdoseAlertEl = document.getElementById('overdose-alert');
+        const overdoseTextEl = document.getElementById('overdose-text');
+
+        const redilutionPanel = document.getElementById('redilution-panel');
+        const redilutionChevron = document.getElementById('redilution-chevron');
+        const redilutionBadge = document.getElementById('redilution-badge');
+        const redilutionOutput = document.getElementById('redilution-output');
+
+        let activePresetId = 'ceto100';
+        let isRedilutionOpen = false;
+
+        /**
+         * Converte string com vírgula ou ponto para número float positivo
+         */
+        function parseLocaleNumber(val) {
+            if (!val) return NaN;
+            const clean = String(val).trim().replace(',', '.');
+            const num = parseFloat(clean);
+            return isNaN(num) || num < 0 ? NaN : num;
+        }
+
+        /**
+         * Formata número no padrão brasileiro (vírgula decimal, sem zeros desnecessários)
+         */
+        function formatBR(num, maxDecimals = 2) {
+            if (isNaN(num) || !isFinite(num)) return '—';
+            return num.toLocaleString('pt-BR', {
+                minimumFractionDigits: 0,
+                maximumFractionDigits: maxDecimals
+            });
+        }
+
+        /**
+         * Renderiza os botões de atalho rápido no topo
+         */
+        function renderPresets() {
+            const container = document.getElementById('presets-container');
+            container.innerHTML = PRESETS.map(p => {
+                const isActive = p.id === activePresetId;
+                return `
+                    <button 
+                        type="button"
+                        onclick="applyPreset('${p.id}')"
+                        class="shrink-0 text-left px-3 py-2 rounded-xl border transition active:scale-95 ${
+                            isActive 
+                            ? 'bg-med-royal text-white border-med-royal shadow-sm' 
+                            : 'bg-white text-slate-700 border-med-border hover:border-med-blue'
+                        }"
+                    >
+                        <div class="text-xs font-bold leading-tight">${p.name}</div>
+                        <div class="text-[11px] mt-0.5 ${isActive ? 'text-blue-100' : 'text-slate-500'}">
+                            ${p.doseLabel} • ${p.vialMl} ml
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        /**
+         * Aplica um medicamento pré-configurado
+         */
+        function applyPreset(id) {
+            const preset = PRESETS.find(p => p.id === id);
+            if (!preset) return;
+
+            activePresetId = id;
+            inputTotalMg.value = preset.totalMg;
+            inputVialMl.value = preset.vialMl;
+            
+            if (preset.defaultPrescribed !== '') {
+                inputPrescribedMg.value = preset.defaultPrescribed;
+            } else {
+                inputPrescribedMg.value = '';
+                inputPrescribedMg.focus();
+            }
+
+            renderPresets();
+            calculate();
+        }
+
+        /**
+         * Limpa todos os campos para nova digitação manual
+         */
+        function clearAll() {
+            activePresetId = null;
+            inputTotalMg.value = '';
+            inputVialMl.value = '';
+            inputPrescribedMg.value = '';
+            renderPresets();
+            calculate();
+            inputTotalMg.focus();
+        }
+
+        /**
+         * Alterna a visibilidade do painel de rediluição na seringa
+         */
+        function toggleRedilution(forceState) {
+            isRedilutionOpen = typeof forceState === 'boolean' ? forceState : !isRedilutionOpen;
+            if (isRedilutionOpen) {
+                redilutionPanel.classList.remove('hidden');
+                redilutionChevron.classList.add('rotate-180');
+            } else {
+                redilutionPanel.classList.add('hidden');
+                redilutionChevron.classList.remove('rotate-180');
+            }
+        }
+
+        /**
+         * Define o volume alvo da rediluição na seringa
+         */
+        function setTargetSyringe(ml) {
+            inputFinalSyringeMl.value = ml;
+            calculate();
+        }
+
+        /**
+         * Determina a melhor seringa comercial para o volume calculado
+         */
+        function getSyringeSpecs(volumeMl) {
+            if (volumeMl <= 1) {
+                return { capacity: 1, label: 'Seringa de 1 ml (100 UI)', majorStep: 0.2, minorStep: 0.05 };
+            } else if (volumeMl <= 3) {
+                return { capacity: 3, label: 'Seringa de 3 ml', majorStep: 0.5, minorStep: 0.1 };
+            } else if (volumeMl <= 5) {
+                return { capacity: 5, label: 'Seringa de 5 ml', majorStep: 1, minorStep: 0.2 };
+            } else if (volumeMl <= 10) {
+                return { capacity: 10, label: 'Seringa de 10 ml', majorStep: 2, minorStep: 0.5 };
+            } else {
+                return { capacity: 20, label: 'Seringa de 20 ml', majorStep: 5, minorStep: 1 };
+            }
+        }
+
+        /**
+         * Atualiza o desenho SVG da seringa graduada com preenchimento proporcional
+         */
+        function updateSyringeVisual(volumeMl) {
+            const ticksGroup = document.getElementById('syringe-ticks');
+            const liquidRect = document.getElementById('syringe-liquid');
+            const meniscusLine = document.getElementById('syringe-meniscus');
+            const plungerGroup = document.getElementById('syringe-plunger-group');
+            const scaleLabel = document.getElementById('syringe-scale-label');
+
+            const validVol = isNaN(volumeMl) || volumeMl < 0 ? 0 : volumeMl;
+            const specs = getSyringeSpecs(validVol > 0 ? validVol : 3);
+            const maxCap = specs.capacity;
+
+            scaleLabel.textContent = `Escala: 0 a ${maxCap} ml`;
+
+            // Desenhar graduações no cilindro (x = 42 até x = 312 -> largura = 270px)
+            const startX = 42;
+            const barrelWidth = 270;
+            let ticksHTML = '';
+
+            // Evitar problemas de ponto flutuante iterando por inteiros
+            const totalSteps = Math.round(maxCap / specs.minorStep);
+            for (let i = 0; i <= totalSteps; i++) {
+                const currentVal = Number((i * specs.minorStep).toFixed(3));
+                const ratio = currentVal / maxCap;
+                const x = startX + ratio * barrelWidth;
+
+                // Verifica se é marca principal (majorStep)
+                const isMajor = Math.abs((currentVal / specs.majorStep) - Math.round(currentVal / specs.majorStep)) < 0.01;
+                const tickHeight = isMajor ? 14 : 8;
+
+                ticksHTML += `<line x1="${x}" y1="24" x2="${x}" y2="${24 + tickHeight}" stroke="#334155" stroke-width="${isMajor ? 1.6 : 1}"/>`;
+
+                if (isMajor) {
+                    const labelText = formatBR(currentVal, 1);
+                    ticksHTML += `<text x="${x}" y="94" text-anchor="middle" font-size="10" font-weight="700" fill="#475569">${labelText}</text>`;
+                }
+            }
+            ticksGroup.innerHTML = ticksHTML;
+
+            // Calcular posição do líquido e do êmbolo (limitado visualmente ao corpo da seringa)
+            const clampedVol = Math.min(validVol, maxCap);
+            const fillWidth = (clampedVol / maxCap) * barrelWidth;
+
+            liquidRect.setAttribute('width', fillWidth);
+            meniscusLine.setAttribute('x1', startX + fillWidth);
+            meniscusLine.setAttribute('x2', startX + fillWidth);
+            plungerGroup.setAttribute('transform', `translate(${fillWidth}, 0)`);
+
+            // Destaque em âmbar se ultrapassar a capacidade da seringa maior (20 ml)
+            if (validVol > 20) {
+                liquidRect.setAttribute('fill', '#F59E0B');
+                meniscusLine.setAttribute('stroke', '#B45309');
+            } else {
+                liquidRect.setAttribute('fill', '#0072CE');
+                meniscusLine.setAttribute('stroke', '#0054A6');
+            }
+        }
+
+        /**
+         * Motor principal de cálculo clínico em tempo real
+         */
+        function calculate() {
+            const totalMg = parseLocaleNumber(inputTotalMg.value);
+            const vialMl = parseLocaleNumber(inputVialMl.value);
+            const prescribedMg = parseLocaleNumber(inputPrescribedMg.value);
+
+            // Caso faltem dados válidos
+            if (isNaN(totalMg) || totalMg <= 0 || isNaN(vialMl) || vialMl <= 0 || isNaN(prescribedMg) || prescribedMg <= 0) {
+                resultMlEl.textContent = '0,00';
+                resultConcentrationEl.textContent = (!isNaN(totalMg) && !isNaN(vialMl) && vialMl > 0) 
+                    ? `${formatBR(totalMg / vialMl)} mg/ml` 
+                    : '— mg/ml';
+                syringeRecEl.textContent = 'Aguardando valores';
+                formulaSummaryEl.textContent = 'Preencha os 3 campos acima para calcular o volume a aspirar.';
+                overdoseAlertEl.classList.add('hidden');
+                redilutionBadge.classList.add('hidden');
+                updateSyringeVisual(0);
+                updateRedilutionBox(0);
+                return;
+            }
+
+            // Regra de três: (Dose Prescrita * Volume do Frasco) / Apresentação Total
+            const volumeToAspirate = (prescribedMg * vialMl) / totalMg;
+            const concentration = totalMg / vialMl;
+            const syringeSpecs = getSyringeSpecs(volumeToAspirate);
+
+            // Atualiza visor principal
+            resultMlEl.textContent = formatBR(volumeToAspirate, 2);
+            resultConcentrationEl.textContent = `${formatBR(concentration, 2)} mg/ml`;
+            syringeRecEl.textContent = `Usar ${syringeSpecs.label}`;
+            formulaSummaryEl.textContent = `Frasco de ${formatBR(totalMg)} mg em ${formatBR(vialMl)} ml → concentração de ${formatBR(concentration, 2)} mg/ml.`;
+
+            // Trava de segurança: Dose Prescrita > Apresentação Total do Frasco
+            if (prescribedMg > totalMg) {
+                const vialsNeeded = Math.ceil(prescribedMg / totalMg);
+                overdoseAlertEl.classList.remove('hidden');
+                overdoseTextEl.innerHTML = `Você precisa de <strong>${formatBR(prescribedMg)} mg</strong>, mas cada frasco possui apenas <strong>${formatBR(totalMg)} mg</strong>. Será necessário reconstituir <strong>${vialsNeeded} frascos</strong> (aspirando ${formatBR(vialMl)} ml do 1º frasco e ${formatBR(volumeToAspirate - vialMl, 2)} ml do próximo).`;
+            } else {
+                overdoseAlertEl.classList.add('hidden');
+            }
+
+            // Sugestão automática de rediluição se o volume for muito pequeno (< 0,5 ml)
+            if (volumeToAspirate > 0 && volumeToAspirate < 0.5) {
+                redilutionBadge.classList.remove('hidden');
+            } else {
+                redilutionBadge.classList.add('hidden');
+            }
+
+            // Atualiza seringa visual e painel de rediluição
+            updateSyringeVisual(volumeToAspirate);
+            updateRedilutionBox(volumeToAspirate);
+        }
+
+        /**
+         * Calcula os volumes para rediluição na seringa
+         */
+        function updateRedilutionBox(medVolumeMl) {
+            const targetFinalMl = parseLocaleNumber(inputFinalSyringeMl.value);
+
+            if (!medVolumeMl || medVolumeMl <= 0) {
+                redilutionOutput.innerHTML = `<span class="text-slate-400">Calcule uma dose acima para ver o passo a passo da rediluição.</span>`;
+                return;
+            }
+
+            if (isNaN(targetFinalMl) || targetFinalMl <= medVolumeMl) {
+                redilutionOutput.innerHTML = `
+                    <span class="text-amber-700 font-medium">
+                        O volume final da seringa deve ser maior que o volume do medicamento (${formatBR(medVolumeMl, 2)} ml).
+                    </span>
+                `;
+                return;
+            }
+
+            const diluentToAdd = targetFinalMl - medVolumeMl;
+            redilutionOutput.innerHTML = `
+                <div class="flex items-center justify-between py-0.5">
+                    <span>1. Aspirar do frasco diluído:</span>
+                    <strong class="text-med-royal font-bold">${formatBR(medVolumeMl, 2)} ml</strong>
+                </div>
+                <div class="flex items-center justify-between py-0.5">
+                    <span>2. Completar com SF 0,9% ou AD:</span>
+                    <strong class="text-med-blue font-bold">+ ${formatBR(diluentToAdd, 2)} ml</strong>
+                </div>
+                <div class="pt-1.5 mt-1 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                    <span>Volume final pronto na seringa:</span>
+                    <strong class="text-slate-800">${formatBR(targetFinalMl, 2)} ml</strong>
+                </div>
+            `;
+        }
+
+        // Listeners para cálculo instantâneo ao digitar
+        [inputTotalMg, inputVialMl, inputPrescribedMg, inputFinalSyringeMl].forEach(input => {
+            input.addEventListener('input', () => {
+                // Se o usuário alterar manualmente os campos base, desmarca o highlight do preset
+                if (input !== inputPrescribedMg && input !== inputFinalSyringeMl) {
+                    activePresetId = null;
+                    renderPresets();
+                }
+                calculate();
+            });
+        });
+
+        // Inicialização ao carregar a página
+        window.addEventListener('DOMContentLoaded', () => {
+            renderPresets();
+            calculate();
+        });
+    </script>
+</body>
+</html>
+```
